@@ -19,7 +19,7 @@ import app.grafeo.service.IndicatorService;
 import app.grafeo.service.UserService;
 import app.grafeo.util.AppConstants;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.net.URI;
 
 @RestController

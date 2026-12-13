@@ -189,7 +189,7 @@ public class DemoService {
 
     private Indicator fillCryptoDemoIndicator(Indicator cryptoIndicator, String cryptoName) {
         try {
-            cryptos.get(cryptoName).forEach((date, value) -> cryptoIndicator.addRecord(new Record(value, date)));
+            cryptos.get(cryptoName).forEach((date, value) -> cryptoIndicator.addRecord(new app.grafeo.model.Record(value, date)));
         } catch (ExecutionException e) {
             LOGGER.error("Error while filling crypto demo indicator:", e);
         }
@@ -199,7 +199,7 @@ public class DemoService {
 
     private Indicator fillStockDemoIndicator(Indicator stockIndicator, String stockName) {
         try {
-            stocks.get(stockName).forEach((date, value) -> stockIndicator.addRecord(new Record(value, date)));
+            stocks.get(stockName).forEach((date, value) -> stockIndicator.addRecord(new app.grafeo.model.Record(value, date)));
         } catch (ExecutionException e) {
             LOGGER.error("Error while filling stock demo indicator:", e);
         }

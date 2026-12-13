@@ -14,19 +14,16 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>2.5.0</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <java.version>11</java.version>
-        <jacoco.version>0.8.7</jacoco.version>
-        <hibernate-validator.version>7.0.1.Final</hibernate-validator.version>
-        <postgresql.version>42.7.2</postgresql.version>
-        <jjwt.version>0.9.1</jjwt.version>
-        <lombok.version>1.18.20</lombok.version>
+        <java.version>17</java.version>
+        <jacoco.version>0.8.14</jacoco.version>
+        <jjwt.version>0.12.7</jjwt.version>
         <guava.version>32.0.0-jre</guava.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-text.version>1.10.0</commons-text.version>
@@ -58,12 +55,10 @@
         <dependency>
             <groupId>org.hibernate.validator</groupId>
             <artifactId>hibernate-validator</artifactId>
-            <version>${hibernate-validator.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>${postgresql.version}</version>
         </dependency>
 
         <dependency>
@@ -98,7 +93,6 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
 

@@ -1,9 +1,9 @@
-FROM maven:3.8.4-openjdk-11-slim AS MAVEN_BUILD
+FROM maven:3.9-eclipse-temurin-17 AS MAVEN_BUILD
 COPY pom.xml /build/
 COPY src /build/src/
 WORKDIR /build/
 RUN mvn package -DskipTests
 
-FROM openjdk:11-ea-jre
+FROM eclipse-temurin:17-jre
 COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
 ENTRYPOINT ["java","-jar","/app.jar"]

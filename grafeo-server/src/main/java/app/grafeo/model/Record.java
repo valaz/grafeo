@@ -4,8 +4,8 @@ import app.grafeo.model.audit.UserDateAudit;
 import com.google.gson.annotations.Expose;
 import lombok.*;
 
-import javax.persistence.*;
-import javax.validation.constraints.NotNull;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
 @Entity
@@ -23,6 +23,7 @@ public class Record extends UserDateAudit {
     @NotNull
     @NonNull
     @Expose
+    @Column(name = "\"value\"")
     private Double value;
 
     @NotNull
