@@ -32,8 +32,8 @@ jobs:
       - name: Install dependencies
         run: |
           cd grafeo-web
-          yarn install
+          yarn install --frozen-lockfile
       - name: Generate build
         run: |
           cd grafeo-web
-          yarn run build
+          NODE_OPTIONS="--openssl-legacy-provider" yarn run build
