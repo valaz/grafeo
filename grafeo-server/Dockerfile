@@ -4,6 +4,6 @@ COPY src /build/src/
 WORKDIR /build/
 RUN mvn package -DskipTests
 
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre
 COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
 ENTRYPOINT ["java","-jar", "/app.jar"]
