@@ -37,3 +37,6 @@ nbdist/
 /grafeo-web/yarn-error.log
 /grafeo-web/.env.production.local
 /grafeo-web/.env.development.local
+
+.DS_Store
+*/.DS_Store
