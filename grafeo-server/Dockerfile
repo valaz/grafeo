@@ -1,4 +1,4 @@
-FROM maven:3.9.6-eclipse-temurin-17-slim AS MAVEN_BUILD
+FROM maven:3.8.5-openjdk-17-slim AS MAVEN_BUILD
 COPY pom.xml /build/
 COPY src /build/src/
 WORKDIR /build/
