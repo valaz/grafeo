@@ -289,3 +289,36 @@ Be explicit about:
 Never claim that a build, test, security scan or deployment succeeded unless its actual result has been verified.
 
 Correctness, security and maintainability take precedence over speed.
+
+## 12. Tool-call loop prevention
+
+Avoid repetitive and unproductive tool calls.
+
+Rules:
+
+1. Never execute the exact same inspection command more than twice consecutively.
+2. Never repeatedly inspect the same file without a specific new question.
+3. Before reading a file again, check whether its relevant contents have already been retrieved.
+4. If a diff is large, save it to a temporary file and inspect specific sections rather than repeatedly requesting the beginning of the diff.
+5. Use git diff --stat and git diff --numstat to understand change size before inspecting full diffs.
+6. When comparing large files, inspect only the relevant changed sections.
+7. Do not repeatedly run grep or git diff commands that return identical results.
+
+If an inspection produces the same result twice:
+- Stop repeating it.
+- Reassess the investigation strategy.
+- Record what is already known.
+- Identify the missing information.
+- Choose a different, targeted inspection method.
+
+For large test files, inspect changes once and summarize:
+- Changed test methods.
+- Changed assertions.
+- Changed setup and annotations.
+- Whether test scenarios or expected results changed.
+
+Do not repeatedly dump entire test files or their diffs into the model context.
+
+When tool calls exceed 10 consecutive read-only inspections without a meaningful implementation or validation step, pause and produce a concise investigation summary.
+
+If no productive next step is apparent, save a checkpoint and stop rather than continuing repetitive analysis.
