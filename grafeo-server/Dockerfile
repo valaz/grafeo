@@ -16,6 +16,12 @@ RUN apt-get update \
       locales \
       login.defs \
       libc-gconv-modules-extra \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -f /usr/bin/pebble
+# Remove Canonical Pebble (/usr/bin/pebble) shipped by the ubuntu:26.04 base
+# layer (Rockcraft-built Docker Hub image). It is not APT-managed, not the
+# entrypoint of this image (java -jar /app.jar), and nothing in the
+# application references it. It carries Go stdlib v1.27.3 findings
+# (CVE-2026-97044/97048/97049/97050/97053 HIGH + 2 MEDIUM).
 COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
 ENTRYPOINT ["java","-jar", "/app.jar"]
