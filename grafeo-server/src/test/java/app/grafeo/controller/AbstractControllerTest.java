@@ -6,11 +6,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.http.MockHttpOutputMessage;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.context.WebApplicationContext;
 import app.grafeo.model.User;
 import app.grafeo.payload.IndicatorRequest;
@@ -24,7 +24,6 @@ import app.grafeo.service.json.IndicatorResponseDeserializer;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.util.AssertionErrors.assertNotNull;
@@ -66,11 +65,11 @@ public abstract class AbstractControllerTest {
             .registerTypeAdapter(LocalDate.class, new FileService.LocalDateAdapter());
     Gson gson = gsonBuilder.create();
 
-    @Autowired
-    void setConverters(HttpMessageConverter<?>[] converters) {
+    private void setConverters() {
+        RequestMappingHandlerAdapter handlerAdapter = webApplicationContext.getBean(RequestMappingHandlerAdapter.class);
 
-        this.mappingJackson2HttpMessageConverter = Arrays.asList(converters).stream()
-                .filter(hmc -> hmc instanceof MappingJackson2HttpMessageConverter)
+        this.mappingJackson2HttpMessageConverter = handlerAdapter.getMessageConverters().stream()
+                .filter(hmc -> hmc.canWrite(Object.class, MediaType.APPLICATION_JSON))
                 .findAny()
                 .orElse(null);
 
@@ -80,6 +79,7 @@ public abstract class AbstractControllerTest {
 
     @BeforeEach
     public void setUp() throws Exception {
+        setConverters();
         this.mockMvc = webAppContextSetup(webApplicationContext).build();
     }
 
