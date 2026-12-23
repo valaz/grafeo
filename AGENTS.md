@@ -290,35 +290,174 @@ Never claim that a build, test, security scan or deployment succeeded unless its
 
 Correctness, security and maintainability take precedence over speed.
 
-## 12. Tool-call loop prevention
+## 12. Tool-call Loop Prevention
 
-Avoid repetitive and unproductive tool calls.
+The agent must avoid repetitive, unproductive tool calls.
 
-Rules:
+### Strict rules
 
-1. Never execute the exact same inspection command more than twice consecutively.
-2. Never repeatedly inspect the same file without a specific new question.
-3. Before reading a file again, check whether its relevant contents have already been retrieved.
-4. If a diff is large, save it to a temporary file and inspect specific sections rather than repeatedly requesting the beginning of the diff.
-5. Use git diff --stat and git diff --numstat to understand change size before inspecting full diffs.
-6. When comparing large files, inspect only the relevant changed sections.
-7. Do not repeatedly run grep or git diff commands that return identical results.
+1. Never execute the exact same inspection command more than ONCE if it has already returned a complete successful result.
+2. Never read the same file and the same line range repeatedly without a specific new reason.
+3. Never repeat an identical git diff, grep, sed, find or file inspection command just to reconfirm previously retrieved information.
+4. A successful command with empty output is a valid result. Do not interpret empty output as a reason to retry.
+5. Before running an inspection command, check whether its result is already available in the current context or saved in a log.
+6. Do not inspect entire files when only one specific section is needed.
+7. For large diffs, inspect the diff once, summarize it and save relevant findings.
 
-If an inspection produces the same result twice:
-- Stop repeating it.
-- Reassess the investigation strategy.
-- Record what is already known.
-- Identify the missing information.
-- Choose a different, targeted inspection method.
+### Investigation limits
 
-For large test files, inspect changes once and summarize:
-- Changed test methods.
-- Changed assertions.
-- Changed setup and annotations.
-- Whether test scenarios or expected results changed.
+For each individual investigation task:
 
-Do not repeatedly dump entire test files or their diffs into the model context.
+- Maximum 10 meaningful read-only tool calls.
+- Maximum 15 minutes of investigation.
+- Stop investigating as soon as sufficient information exists to make a safe decision.
 
-When tool calls exceed 10 consecutive read-only inspections without a meaningful implementation or validation step, pause and produce a concise investigation summary.
+These are limits for an individual investigation unit, not the entire project migration.
 
-If no productive next step is apparent, save a checkpoint and stop rather than continuing repetitive analysis.
+If the limits are reached:
+
+1. Summarize the findings.
+2. Identify any remaining uncertainty.
+3. Decide whether the uncertainty is blocking.
+4. If it is not blocking, proceed with a minimal implementation.
+5. If it is genuinely blocking, record the issue and mark the task BLOCKED.
+
+Never continue reading the same files or researching the same question indefinitely.
+
+### Repeated output detection
+
+If two commands return identical output:
+
+- Do not execute them again.
+- Reassess the investigation.
+- Use a different targeted approach if additional information is genuinely needed.
+- Otherwise proceed to implementation.
+
+### Implementation priority
+
+Prefer:
+
+- Inspect → Understand → Implement → Validate.
+
+Avoid:
+
+- Inspect → Inspect → Inspect → Inspect → Inspect.
+
+When enough evidence is available, implementation must take priority over additional investigation.
+
+### Large output protection
+
+Never dump entire:
+- Dependency trees.
+- Git histories.
+- Source files.
+- Test files.
+- Scanner JSON reports.
+- Build logs.
+
+Save large outputs into files and inspect only relevant excerpts.
+
+Use concise summaries in the Agent conversation.
+
+### Repeated failure protection
+
+Never repeat an identical failed build, test or scan command without changing something relevant.
+
+After three unsuccessful targeted repair attempts for the same underlying problem:
+
+1. Stop the current remediation unit.
+2. Preserve all relevant diagnostics.
+3. Record a BLOCKED event.
+4. Explain the root cause and attempted solutions.
+5. Continue with independent tasks only when safe.
+
+The agent must prefer a documented blocker over endless trial and error.
+
+---
+
+## 13. Time-Boxed Execution Workflow
+
+All development tasks must follow this execution workflow.
+
+### Phase A — Inspect
+
+Time budget: up to 15 minutes per logical task.
+
+Inspect only what is needed to understand the specific change.
+
+Produce a concise internal summary containing:
+
+- Current dependency or component.
+- Current version.
+- Target version.
+- Confirmed CVEs.
+- Required files to change.
+- Compatibility risks.
+- Tests required.
+
+Do not create unnecessarily detailed investigation reports.
+
+### Phase B — Decide
+
+Make a technical decision based on available evidence.
+
+Choose the smallest safe change that resolves the target vulnerability.
+
+If multiple approaches are possible, prefer the least disruptive one.
+
+Do not research every theoretical alternative.
+
+### Phase C — Implement
+
+Start implementing immediately after sufficient investigation.
+
+Change only the files required for the current logical task.
+
+Do not combine unrelated upgrades.
+
+### Phase D — Validate
+
+Immediately after implementation:
+
+- Run the relevant production build.
+- Run relevant tests.
+- Check the dependency tree.
+- Verify that the targeted vulnerability is resolved.
+- Inspect the Git diff.
+- Check for unintended API or business logic changes.
+
+Do not postpone validation until the end of the project.
+
+### Phase E — Commit
+
+If all required checks pass:
+
+- Create one local Git commit.
+- Record the commit SHA.
+- Update SECURITY_REMEDIATION_LOG.md.
+- Update SECURITY_REMEDIATION_STATE.md.
+
+Only then proceed to the next task.
+
+### Phase F — Continue
+
+Do not ask for approval between ordinary successful remediation units.
+
+Continue automatically until all safely actionable Critical and High vulnerabilities are resolved.
+
+If a task is blocked, document it and proceed to independent work where possible.
+
+### Progress reporting
+
+Keep conversational updates short.
+
+Do not repeatedly narrate investigation steps.
+
+Prefer meaningful milestones:
+- Investigation completed.
+- Implementation completed.
+- Build and tests passed.
+- Vulnerability resolved.
+- Commit created.
+
+The objective is productive engineering work, not maximum tool-call count or maximum investigation duration.
