@@ -25,8 +25,8 @@ import app.grafeo.security.JwtTokenProvider;
 import app.grafeo.service.DemoService;
 import app.grafeo.service.FacebookService;
 
-import javax.validation.Valid;
-import javax.validation.constraints.NotBlank;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import java.net.URI;
 import java.util.Collections;
 import java.util.Optional;
