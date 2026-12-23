@@ -23,6 +23,7 @@ public class Record extends UserDateAudit {
     @NotNull
     @NonNull
     @Expose
+    @Column(name = "\"value\"")
     private Double value;
 
     @NotNull
