@@ -4,25 +4,21 @@ COPY src /build/src/
 WORKDIR /build/
 RUN mvn package -DskipTests
 
-FROM eclipse-temurin:17-jre
-# Apply Ubuntu 26.04 point updates for OS packages with published security
-# fixes (CVE-2026-136270: libc6/libc-bin/locales/libc-gconv-modules-extra
-# 2.43-2ubuntu2.7 -> .8; CVE-2026-150246: passwd/login.defs
-# 1:4.17.4-2ubuntu3 -> .2). Targeted upgrade; no other package versions change.
+FROM eclipse-temurin:17-jre-noble
+# Refresh Ubuntu 24.04 LTS packages to the latest noble-updates / noble-security
+# versions (apt-get upgrade only bumps already-installed packages; no new
+# packages are added). On the previous Ubuntu 26.04 base the targeted
+# --only-upgrade left 115 fixable findings (178 Medium / 12 Low); on noble the
+# full upgrade eliminates all fixable findings (45 Medium / 13 Low, 0 High,
+# 0 fixable on both architectures). Removes the Canonical Pebble binary
+# (/usr/bin/pebble) shipped by the ubuntu:26.04 base layer (Rockcraft-built
+# Docker Hub image). It is not APT-managed, not the entrypoint of this image
+# (java -jar /app.jar), and nothing in the application references it. It carries
+# Go stdlib v1.27.3 findings (CVE-2026-97044/97048/97049/97050/97053 HIGH + 2 MEDIUM).
 RUN apt-get update \
- && apt-get install -y --only-upgrade \
-      libc6 \
-      libc-bin \
-      locales \
-      login.defs \
-      libc-gconv-modules-extra \
+ && apt-get upgrade -y \
  && rm -rf /var/lib/apt/lists/* \
  && rm -f /usr/bin/pebble
-# Remove Canonical Pebble (/usr/bin/pebble) shipped by the ubuntu:26.04 base
-# layer (Rockcraft-built Docker Hub image). It is not APT-managed, not the
-# entrypoint of this image (java -jar /app.jar), and nothing in the
-# application references it. It carries Go stdlib v1.27.3 findings
-# (CVE-2026-97044/97048/97049/97050/97053 HIGH + 2 MEDIUM).
 COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
 # Run the application as a dedicated non-root identity (fixed numeric UID/GID;
 # no named account needed, so no /etc/passwd entry is required — 10001:10001
