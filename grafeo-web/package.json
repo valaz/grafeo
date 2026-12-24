@@ -15,6 +15,7 @@
     "@material-ui/icons": "^4.11.2",
     "babel-runtime": "^6.26.0",
     "classnames": "^2.2.5",
+    "events": "^3.3.0",
     "font-awesome": "^4.7.0",
     "material-ui-pickers": "^3.0.0-alpha.3",
     "moment": "^2.31.0",
