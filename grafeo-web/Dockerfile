@@ -11,10 +11,20 @@ COPY . .
 
 RUN yarn build
 
-# Runtime image for the requested target architecture
-FROM nginx:stable-alpine
+# Runtime image for the requested target architecture.
+# Official nginx unprivileged variant: same nginx 1.30.9 / Alpine 3.24 base as
+# nginx:stable-alpine, but the master process runs as the image's nginx
+# identity (uid/gid 101) instead of root. PID and temp paths live under /tmp,
+# access/error logs are symlinked to stdout/stderr, and the entrypoint scripts
+# degrade gracefully without root. Listens on 8080 (unprivileged range).
+FROM nginx/nginx-unprivileged:stable-alpine
 
-# Security refresh of OS packages inherited from the nginx:stable-alpine base
+# The base image declares USER 101, which would also apply to the RUN below;
+# apk needs root to write its transaction log, so build as root here and
+# switch back to the unprivileged identity after the COPY steps.
+USER 0:0
+
+# Security refresh of OS packages inherited from the base image
 # (Alpine 3.24, busybox 1.37.0-r31 / zlib 1.3.2-r1):
 #   - busybox, busybox-binsh, ssl_client r31 -> r35 fixes CVE-2026-124747,
 #     CVE-2026-140044, CVE-2026-38754 (HIGH) and CVE-2026-38753, CVE-2026-38755 (MEDIUM)
@@ -25,6 +35,10 @@ RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client zlib
 COPY --from=builder /app/build /usr/share/nginx/html
 COPY ./conf/default.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 80
+# Run the nginx master process as the image's unprivileged nginx identity
+# (uid/gid 101, provided by the base image; no named account needed)
+USER 101:101
+
+EXPOSE 8080
 
 CMD ["nginx", "-g", "daemon off;"]
