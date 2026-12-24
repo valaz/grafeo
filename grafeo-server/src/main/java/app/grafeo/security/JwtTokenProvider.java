@@ -126,6 +126,17 @@ public class JwtTokenProvider {
     private Jws<Claims> parseSignedJwt(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
+                // CVE-2026-142242 (jjwt 0.13.0, High, CWE-409): empty the zip()
+                // registry so JWT payload decompression (DEF/GZIP) is disabled. The
+                // application only issues and verifies HS256-signed JWS tokens and
+                // never consumes compressed payloads, so any token presenting a zip
+                // header is rejected with UnsupportedJwtException before decompression,
+                // eliminating unbounded memory amplification of hostile compressed
+                // payloads. Requires JJWT 0.12.7+; signature verification
+                // (verifyWith/sig) and key bytes are untouched.
+                .zip()
+                .clear()
+                .and()
                 .build()
                 .parseSignedClaims(token);
     }
