@@ -24,4 +24,12 @@ RUN apt-get update \
 # application references it. It carries Go stdlib v1.27.3 findings
 # (CVE-2026-97044/97048/97049/97050/97053 HIGH + 2 MEDIUM).
 COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
+# Run the application as a dedicated non-root identity (fixed numeric UID/GID;
+# no named account needed, so no /etc/passwd entry is required — 10001:10001
+# collides with nothing in the base image). The app needs no root: /app.jar is
+# world-readable (644 root:root), the JDK (/opt/java/openjdk) and the system
+# trust store (/etc/ssl/certs) are world-readable, /tmp is 1777, and the app
+# writes no files outside /tmp (in-memory H2, in-memory file parsing, no
+# startup script). /root (700 root) is referenced by nothing.
+USER 10001:10001
 ENTRYPOINT ["java","-jar", "/app.jar"]
