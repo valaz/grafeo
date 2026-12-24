@@ -29,3 +29,14 @@ COPY --from=MAVEN_BUILD /build/target/*.jar app.jar
 # startup script). /root (700 root) is referenced by nothing.
 USER 10001:10001
 ENTRYPOINT ["java","-jar", "/app.jar"]
+
+# Verify the HTTP service actually responds (not PID-1 liveness). The Actuator
+# health endpoint requires JWT auth under SecurityConfig (anyRequest()
+# .authenticated() -> 401 unauthenticated), and security config must not change
+# for this task, so the check targets GET /api/common/ga: a permitAll matcher in
+# SecurityConfig, served by CommonController, always HTTP 200, in-memory value
+# (no external calls, no side effects). curl 8.5.0 ships in the temurin noble
+# base image; it runs as the container user (10001) and writes nothing.
+# --max-time 8 keeps the request below the 10s healthcheck timeout.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD curl -fsS --max-time 8 http://127.0.0.1:8090/api/common/ga || exit 1

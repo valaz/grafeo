@@ -42,3 +42,9 @@ USER 101:101
 EXPOSE 8080
 
 CMD ["nginx", "-g", "daemon off;"]
+
+# Verify nginx actually serves HTTP (not PID-1 liveness). BusyBox wget ships in
+# the nginx-unprivileged alpine base; it runs as the container user (101) and
+# writes nothing. GET / resolves via try_files to index.html and returns 200.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
