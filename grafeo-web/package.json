@@ -45,9 +45,7 @@
     "dev": "vite",
     "start": "serve -s build",
     "build": "vite build",
-    "dokku": "serve -s build",
-    "test": "vitest run",
-    "heroku-postbuild": "npm run build"
+    "test": "vitest run"
   },
   "browserslist": [
     ">0.2%",
