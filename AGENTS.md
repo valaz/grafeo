@@ -461,3 +461,37 @@ Prefer meaningful milestones:
 - Commit created.
 
 The objective is productive engineering work, not maximum tool-call count or maximum investigation duration.
+
+## 14. Local Docker validation policy — ARM64-only
+
+Permanent policy for all LOCAL Docker build, run, smoke-test and scan operations.
+
+### Rationale
+
+- The development machine is Apple Silicon (ARM64).
+- The production Oracle VM is ARM64 (Ampere).
+- Local AMD64 validation would require QEMU emulation or an AMD64 host, adding
+cost and noise without changing what production runs.
+
+### Rules
+
+- All local Docker builds use `--platform linux/arm64` only.
+- All local containers, smoke tests and runtime tests run ARM64 only.
+- All local Trivy image scans target locally built ARM64 images only.
+- Never build, run, smoke-test or scan a local `linux/amd64` image.
+- Never use QEMU to emulate AMD64 locally.
+- Never run `docker buildx build --platform linux/amd64` or
+  `docker run --platform linux/amd64` locally.
+
+### Scope — local validation only
+
+This restriction applies to LOCAL validation only.
+
+- GitHub Actions and Docker Hub publishing keep their existing multi-platform
+  matrices: `linux/arm64` and `linux/amd64`. Do not remove AMD64 from workflows
+  or from Docker publishing behavior.
+- After CI publishing, inspecting the published manifest/index to confirm that
+  both platform descriptors exist is allowed. This is metadata inspection, not
+  a local AMD64 build or runtime test.
+
+AGENTS.md itself remains unstaged and uncommitted (tracking documentation).
