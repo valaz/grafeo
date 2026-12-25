@@ -18,7 +18,7 @@ import app.grafeo.payload.PagedResponse;
 import app.grafeo.util.AppConstants;
 import app.grafeo.util.ModelMapper;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.Collections;
 import java.util.List;
 

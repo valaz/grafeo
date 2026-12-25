@@ -29,7 +29,7 @@ import app.grafeo.service.FileService;
 import app.grafeo.service.IndicatorService;
 import app.grafeo.util.ModelMapper;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.io.InputStream;
 
 @RestController

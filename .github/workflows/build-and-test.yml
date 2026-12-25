@@ -36,4 +36,4 @@ jobs:
       - name: Generate build
         run: |
           cd grafeo-web
-          NODE_OPTIONS="--openssl-legacy-provider" yarn run build
+          yarn run build
