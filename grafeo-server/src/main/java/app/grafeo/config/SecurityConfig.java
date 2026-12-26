@@ -62,6 +62,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(Customizer.withDefaults())
+                // codeql[java/spring-disabled-csrf-protection] Intentional: Grafeo is a stateless JWT API (STATELESS sessions; clients authenticate with an Authorization: Bearer header, not cookies), so the CSRF attack vector does not apply.
                 .csrf(AbstractHttpConfigurer::disable)
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .authenticationEntryPoint(unauthorizedHandler))
