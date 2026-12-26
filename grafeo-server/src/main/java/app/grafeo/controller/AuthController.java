@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 import app.grafeo.exeption.AppException;
 import app.grafeo.model.Role;
 import app.grafeo.model.RoleName;
@@ -28,6 +29,7 @@ import app.grafeo.service.FacebookService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Optional;
 
@@ -165,9 +167,19 @@ public class AuthController {
 
         User result = userRepository.save(user);
 
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentContextPath().path("/users/{username}")
-                .buildAndExpand(result.getUsername()).toUri();
+        // The username originates from the request body and must never be
+        // embedded into the Location URL unencoded: characters such as "/",
+        // "#", "?" or whitespace could otherwise alter or split the URL
+        // (CodeQL alert #7: XSS in Location URI construction).
+        // UriUtils.encodePathSegment percent-encodes every character that is
+        // not valid in a URI path segment, including "/", "#", "?", "%",
+        // whitespace and CR/LF, so the username cannot inject into the header.
+        String usernamePathSegment =
+                UriUtils.encodePathSegment(result.getUsername(), StandardCharsets.UTF_8);
+
+        URI location = URI.create(
+                ServletUriComponentsBuilder.fromCurrentContextPath().toUriString()
+                        + "/users/" + usernamePathSegment);
 
         return ResponseEntity.created(location).body(new ApiResponse(true, "User registered successfully"));
     }
