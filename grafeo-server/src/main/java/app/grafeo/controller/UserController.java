@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 import app.grafeo.exeption.ResourceNotFoundException;
 import app.grafeo.model.User;
 import app.grafeo.payload.*;
@@ -21,6 +22,7 @@ import app.grafeo.util.AppConstants;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/users")
@@ -72,9 +74,19 @@ public class UserController {
 
         User result = userService.updateUser(user, profileRequest);
 
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentContextPath().path("/users/{username}")
-                .buildAndExpand(result.getUsername()).toUri();
+        // The username originates from the request body and must never be
+        // embedded into the Location URL unencoded: characters such as "/",
+        // "#", "?" or whitespace could otherwise alter or split the URL
+        // (CodeQL alert #8: XSS in Location URI construction).
+        // UriUtils.encodePathSegment percent-encodes every character that is
+        // not valid in a URI path segment, including "/", "#", "?", "%",
+        // whitespace and CR/LF, so the username cannot inject into the header.
+        String usernamePathSegment =
+                UriUtils.encodePathSegment(result.getUsername(), StandardCharsets.UTF_8);
+
+        URI location = URI.create(
+                ServletUriComponentsBuilder.fromCurrentContextPath().toUriString()
+                        + "/users/" + usernamePathSegment);
 
         return ResponseEntity.created(location).body(new ApiResponse(true, "Profile updated successfully"));
     }
