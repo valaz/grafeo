@@ -2,7 +2,7 @@
 //
 // In the browser, index.html loads public/config.js as a classic script
 // before the module entry, which defines window.env; src/config.js reads
-// window.env.SERVER_URL/TITLE/FB_APP_ID at module scope. Vitest has no HTML
+// window.env.SERVER_URL/TITLE at module scope. Vitest has no HTML
 // entry, so load the same config file here.
 import './public/config.js';
 
