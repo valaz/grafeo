@@ -119,7 +119,12 @@ public class UserControllerTest extends AbstractControllerTest {
 
         ProfileRequest profileRequest = new ProfileRequest();
         profileRequest.setName("Special Char Test");
-        profileRequest.setUsername("a/b#c?d%e f");
+        // A username distinct from the one used in
+        // AuthControllerTest.signupLocationEncodesUnsafeUsernameCharacters:
+        // the test suite shares one in-memory database, so reusing the exact
+        // same username would violate the users.username unique constraint
+        // depending on test execution order.
+        profileRequest.setUsername("x/y#z?w%v u");
         profileRequest.setEmail("loc_special@grafeo.me");
         profileRequest.setPassword("");
 
@@ -127,7 +132,7 @@ public class UserControllerTest extends AbstractControllerTest {
                 .content(json(profileRequest))
                 .contentType(contentType))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/users/a%2Fb%23c%3Fd%25e%20f"));
+                .andExpect(header().string("Location", "http://localhost/users/x%2Fy%23z%3Fw%25v%20u"));
     }
 
     @Test
