@@ -26,6 +26,7 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(SpringExtension.class)
@@ -83,6 +84,50 @@ public class AuthControllerTest extends AbstractControllerTest {
         assertEquals("Signup Test", signupUser.get().getName());
         assertEquals("signup@grafeo.me", signupUser.get().getEmail());
         assertTrue(passwordEncoder.matches("123456", signupUser.get().getPassword()));
+    }
+
+    @Test
+    public void signupLocationHeaderTest() throws Exception {
+        // Regression test for CodeQL alert #7 (XSS in Location URI construction):
+        // the 201 response must expose the new user's Location URL built from
+        // the current request context path, with the username kept unmodified
+        // for ordinary usernames.
+        SignUpRequest signUpRequest = new SignUpRequest();
+        signUpRequest.setName("Location Test");
+        signUpRequest.setUsername("signup_location");
+        signUpRequest.setEmail("signup_location@grafeo.me");
+        signUpRequest.setPassword("123456");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/signup")
+                .content(json(signUpRequest))
+                .contentType(contentType))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/users/signup_location"));
+
+        Optional<User> signupUser = userRepository.findByUsername("signup_location");
+        assertTrue(signupUser.isPresent());
+    }
+
+    @Test
+    public void signupLocationEncodesUnsafeUsernameCharacters() throws Exception {
+        // The username comes from the request body, so characters that are
+        // invalid or structurally significant in a URI ("/", "#", "?", "%",
+        // whitespace) must be percent-encoded in the Location header instead
+        // of being injected into the URL.
+        SignUpRequest signUpRequest = new SignUpRequest();
+        signUpRequest.setName("Special Char Test");
+        signUpRequest.setUsername("a/b#c?d%e f");
+        signUpRequest.setEmail("special_char@grafeo.me");
+        signUpRequest.setPassword("123456");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/signup")
+                .content(json(signUpRequest))
+                .contentType(contentType))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/users/a%2Fb%23c%3Fd%25e%20f"));
+
+        Optional<User> signupUser = userRepository.findByUsername("a/b#c?d%e f");
+        assertTrue(signupUser.isPresent());
     }
 
     @Test

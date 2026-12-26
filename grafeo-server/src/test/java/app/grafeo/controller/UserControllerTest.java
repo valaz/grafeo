@@ -71,6 +71,71 @@ public class UserControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    public void updateCurrentUserLocationHeaderTest() throws Exception {
+        // Regression test for CodeQL alert #8 (XSS in Location URI
+        // construction): the 201 response must expose the updated user's
+        // Location URL built from the current request context path, with the
+        // username kept unmodified for ordinary usernames.
+        userService.createUser("Location Test", "loc_normal",
+                "loc_normal@grafeo.me", "123456");
+
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsernameOrEmail("loc_normal");
+        loginRequest.setPassword("123456");
+        mockMvc.perform(post(AuthControllerTest.API_AUTH_PREFIX + "/signin")
+                .content(json(loginRequest))
+                .contentType(contentType))
+                .andExpect(status().isOk());
+
+        ProfileRequest profileRequest = new ProfileRequest();
+        profileRequest.setName("Location Test");
+        profileRequest.setUsername("loc_normal");
+        profileRequest.setEmail("loc_normal@grafeo.me");
+        profileRequest.setPassword("");
+
+        mockMvc.perform(post(API_USERS_PREFIX + "/me")
+                .content(json(profileRequest))
+                .contentType(contentType))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/users/loc_normal"));
+    }
+
+    @Test
+    public void updateCurrentUserLocationEncodesUnsafeUsernameCharacters() throws Exception {
+        // The username comes from the request body, so characters that are
+        // invalid or structurally significant in a URI ("/", "#", "?", "%",
+        // whitespace) must be percent-encoded in the Location header instead
+        // of being injected into the URL.
+        userService.createUser("Special Char Test", "loc_special",
+                "loc_special@grafeo.me", "123456");
+
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsernameOrEmail("loc_special");
+        loginRequest.setPassword("123456");
+        mockMvc.perform(post(AuthControllerTest.API_AUTH_PREFIX + "/signin")
+                .content(json(loginRequest))
+                .contentType(contentType))
+                .andExpect(status().isOk());
+
+        ProfileRequest profileRequest = new ProfileRequest();
+        profileRequest.setName("Special Char Test");
+        // A username distinct from the one used in
+        // AuthControllerTest.signupLocationEncodesUnsafeUsernameCharacters:
+        // the test suite shares one in-memory database, so reusing the exact
+        // same username would violate the users.username unique constraint
+        // depending on test execution order.
+        profileRequest.setUsername("x/y#z?w%v u");
+        profileRequest.setEmail("loc_special@grafeo.me");
+        profileRequest.setPassword("");
+
+        mockMvc.perform(post(API_USERS_PREFIX + "/me")
+                .content(json(profileRequest))
+                .contentType(contentType))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/users/x%2Fy%23z%3Fw%25v%20u"));
+    }
+
+    @Test
     public void getCurrentUser() throws Exception {
         userService.createUser("Current User", "currentuser", "currentuser@grafeo.app", "123456");
 
