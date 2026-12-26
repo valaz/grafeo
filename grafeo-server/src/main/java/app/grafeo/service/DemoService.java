@@ -10,13 +10,8 @@ import com.google.common.base.Stopwatch;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.RandomStringGenerator;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +24,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import app.grafeo.model.*;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -47,29 +41,20 @@ public class DemoService {
     private static final Logger LOGGER = LoggerFactory.getLogger(DemoService.class);
 
     private static final String START_STRING_DATE = "2015-01-01";
-    private static final String TIME_SERIES_DAILY = "Time Series (Daily)";
-    private static final String CLOSE = "4. close";
-    private static final String BPI = "bpi";
-    private static final String BITCOIN_HTTP_URL = "https://api.coindesk.com/v1/bpi/historical/close.json?start=%s&end=%s";
     private static final String DEMO_USER = "Demo User";
     private static final String DEMO_EMAIL_POSTFIX = "%s@grafeo.app";
-    private static final String STOCKS_HTTP_URL = "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY_ADJUSTED&symbol=%s&outputsize=full&apikey=%s";
-
-    private LoadingCache<String, Map<LocalDate, Double>> stocks = CacheBuilder.newBuilder()
-            .expireAfterWrite(12, TimeUnit.HOURS)
-            .build(
-                    new CacheLoader<String, Map<LocalDate, Double>>() {
-                        public Map<LocalDate, Double> load(@NonNull String stockName) {
-                            return loadStockData(stockName);
-                        }
-                    });
+    private static final Map<String, Double> DEMO_BASE_PRICES = Map.of(
+            "BTC", 60_000.0,
+            "ETH", 3_000.0,
+            "XRP", 2.0);
+    private static final double DEFAULT_DEMO_BASE_PRICE = 100.0;
 
     private LoadingCache<String, Map<LocalDate, Double>> cryptos = CacheBuilder.newBuilder()
             .expireAfterWrite(12, TimeUnit.HOURS)
             .build(
                     new CacheLoader<String, Map<LocalDate, Double>>() {
                         public Map<LocalDate, Double> load(@NonNull String stockName) {
-                            return loadCryptoData(stockName);
+                            return generateCryptoData(stockName);
                         }
                     });
 
@@ -81,16 +66,11 @@ public class DemoService {
 
     private final PasswordEncoder passwordEncoder;
 
-    private OkHttpClient okHttpClient = new OkHttpClient();
-
     private RandomStringGenerator generator = new RandomStringGenerator.Builder()
             .withinRange('a', 'z').build();
 
     @Value("${demoSessionDurationSeconds:600}")
     private long demoSessionDurationSeconds;
-
-    @Value("${alphavantage.api.key}")
-    private String apiKey;
 
     @Autowired
     public DemoService(UserRepository userRepository, IndicatorRepository indicatorRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
@@ -162,10 +142,6 @@ public class DemoService {
         executorService.execute(() -> demoIndicators.add(fillCryptoDemoIndicator(createDemoIndicator(demoUser, "Bitcoin price", "USD"), "BTC")));
         executorService.execute(() -> demoIndicators.add(fillCryptoDemoIndicator(createDemoIndicator(demoUser, "Bitcoin price", "USD"), "ETH")));
         executorService.execute(() -> demoIndicators.add(fillCryptoDemoIndicator(createDemoIndicator(demoUser, "Bitcoin price", "USD"), "XRP")));
-//        executorService.execute(() -> demoIndicators.add(fillStockDemoIndicator(createDemoIndicator(demoUser, "Apple stocks", "USD"), "AAPL")));
-//        executorService.execute(() -> demoIndicators.add(fillStockDemoIndicator(createDemoIndicator(demoUser, "Google stocks", "USD"), "GOOG")));
-//        executorService.execute(() -> demoIndicators.add(fillStockDemoIndicator(createDemoIndicator(demoUser, "Facebook stocks", "USD"), "FB")));
-//        executorService.execute(() -> demoIndicators.add(fillStockDemoIndicator(createDemoIndicator(demoUser, "Amazon stocks", "USD"), "AMZN")));
 
         executorService.shutdown();
         try {
@@ -197,92 +173,37 @@ public class DemoService {
         return indicatorRepository.save(cryptoIndicator);
     }
 
-    private Indicator fillStockDemoIndicator(Indicator stockIndicator, String stockName) {
-        try {
-            stocks.get(stockName).forEach((date, value) -> stockIndicator.addRecord(new app.grafeo.model.Record(value, date)));
-        } catch (ExecutionException e) {
-            LOGGER.error("Error while filling stock demo indicator:", e);
-        }
-
-        return indicatorRepository.save(stockIndicator);
-    }
-
-    private Map<LocalDate, Double> loadCryptoData(String cryptoName) {
+    /**
+     * Generates a plausible synthetic daily price series locally, so demo data
+     * creation works fully offline without external market data providers.
+     */
+    private Map<LocalDate, Double> generateCryptoData(String cryptoName) {
         Preconditions.checkArgument(StringUtils.isNotBlank(cryptoName));
         Stopwatch stopwatch = Stopwatch.createStarted();
-        String today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-        String url = String.format(BITCOIN_HTTP_URL, START_STRING_DATE, today);
-        Request request = new Request.Builder()
-                .url(url)
-                .build();
-        String jsonData = "";
-        try {
-            Response response = okHttpClient.newCall(request).execute();
-            if (response.body() != null) {
-                jsonData = response.body().string();
-            }
-        } catch (IOException e) {
-            LOGGER.error("Error during bitcoin price request:", e);
-        }
+
+        double basePrice = DEMO_BASE_PRICES.getOrDefault(cryptoName.toUpperCase(Locale.ROOT), DEFAULT_DEMO_BASE_PRICE);
+        Random random = new Random();
         Map<LocalDate, Double> values = new HashMap<>();
-        if (StringUtils.isNotBlank(jsonData)) {
-            JSONObject data = new JSONObject(jsonData);
-            JSONObject prices = data.getJSONObject(BPI);
-            JSONArray pricesArray = prices.names();
-            for (Object key : pricesArray) {
-                String stringDate = String.valueOf(key);
-                LocalDate date = LocalDate.parse(stringDate, DateTimeFormatter.ISO_LOCAL_DATE);
-                Object value = prices.get(stringDate);
-                Double doubleValue = Double.valueOf(String.valueOf(value));
 
-                values.put(date, doubleValue);
+        LocalDate startDate = LocalDate.parse(START_STRING_DATE, DateTimeFormatter.ISO_LOCAL_DATE);
+        LocalDate today = LocalDate.now();
+        LocalDate date = startDate;
+        double value = basePrice;
+        while (!date.isAfter(today)) {
+            // Mean-reverting random walk around the base price keeps values plausible and positive.
+            double noise = random.nextGaussian() * 0.015;
+            value = value + (basePrice - value) * 0.02 + value * noise;
+            if (value <= 0) {
+                value = basePrice;
             }
+            values.put(date, Math.round(value * 100.0) / 100.0);
+            date = date.plusDays(1);
         }
+
         stopwatch.stop();
         long elapsed = stopwatch.elapsed(TimeUnit.MILLISECONDS);
-        LOGGER.info("Received crypto data for {}, elapsed time: {} ms", cryptoName, elapsed);
+        LOGGER.info("Generated demo price series for {}, points: {}; elapsed time: {} ms", cryptoName, values.size(), elapsed);
         return values;
-    }
-
-    private Map<LocalDate, Double> loadStockData(String stockName) {
-        Stopwatch stopwatch = Stopwatch.createStarted();
-        String url = String.format(STOCKS_HTTP_URL, stockName, apiKey);
-        Request request = new Request.Builder()
-                .url(url)
-                .build();
-        String jsonData = "";
-        try {
-            Response response = okHttpClient.newCall(request).execute();
-            if (response.body() != null) {
-                jsonData = response.body().string();
-            }
-
-        } catch (RuntimeException | IOException e) {
-            LOGGER.error("Error during stock ({}) data request:", stockName, e);
-        }
-        if (StringUtils.isNotBlank(jsonData)) {
-            Map<LocalDate, Double> data = new HashMap<>();
-            JSONObject stockData = new JSONObject(jsonData);
-            JSONObject prices = stockData.getJSONObject(TIME_SERIES_DAILY);
-            JSONArray pricesArray = prices.names();
-            for (Object key : pricesArray) {
-                String stringDate = String.valueOf(key);
-                if (StringUtils.compare(stringDate, START_STRING_DATE) < 0) {
-                    continue;
-                }
-                LocalDate date = LocalDate.parse(stringDate, DateTimeFormatter.ISO_LOCAL_DATE);
-                Object value = ((JSONObject) prices.get(stringDate)).get(CLOSE);
-                Double doubleValue = Double.valueOf(String.valueOf(value));
-                data.put(date, doubleValue);
-            }
-            long elapsed = stopwatch.elapsed(TimeUnit.MILLISECONDS);
-            LOGGER.info("Received stock data for {}, elapsed time: {} ms", stockName, elapsed);
-            return data;
-        }
-        stopwatch.stop();
-        long elapsed = stopwatch.elapsed(TimeUnit.MILLISECONDS);
-        LOGGER.info("Received stock data for {}, elapsed time: {} ms", stockName, elapsed);
-        return Collections.emptyMap();
     }
 
 }
