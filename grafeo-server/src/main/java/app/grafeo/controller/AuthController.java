@@ -24,10 +24,8 @@ import app.grafeo.model.RoleName;
 import app.grafeo.model.User;
 import app.grafeo.security.JwtTokenProvider;
 import app.grafeo.service.DemoService;
-import app.grafeo.service.FacebookService;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -55,9 +53,6 @@ public class AuthController {
     @Autowired
     private DemoService demoService;
 
-    @Autowired
-    private FacebookService facebookService;
-
     @PostMapping("/signin")
     public ResponseEntity authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
 
@@ -68,6 +63,13 @@ public class AuthController {
                 userOpt = userRepository.findByEmail(usernameOrEmail);
             }
             User user = userOpt.get();
+            // Facebook-only accounts (historical users signed up through the
+            // former Facebook login flow) store a password derived from their
+            // Facebook user id, which is a publicly known identifier. The
+            // Facebook login flow has been removed; keeping this guard avoids
+            // an unsafe auth transition that would let such accounts be
+            // authenticated with that public value. Restoring access for these
+            // accounts requires a password reset/migration flow (out of scope).
             if(StringUtils.isNotBlank(user.getFacebookUserId())){
                 return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(new ApiResponse(false, "Please use Facebook login"));
             }
@@ -83,55 +85,6 @@ public class AuthController {
 
         String jwt = tokenProvider.generateToken(authentication);
         return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
-    }
-
-    @PostMapping("/fb/login")
-    public ResponseEntity authenticateFacebookUser(@Valid @RequestBody FBLoginRequest fbLoginRequest) {
-
-        if (!facebookService.isValidUserToken(fbLoginRequest.getToken(), fbLoginRequest.getUserId())) {
-            return ResponseEntity.badRequest().build();
-        }
-        @NotBlank String fbUserId = fbLoginRequest.getUserId();
-        @NotBlank String fbEmail = facebookService.getUserEmail(fbUserId);
-        @NotBlank String fbName = facebookService.getUserFullName(fbUserId);
-        if (!userRepository.existsByFacebookUserId(fbUserId)) {
-            if (userRepository.existsByUsernameIgnoreCase(fbEmail) || userRepository.existsByEmailIgnoreCase(fbEmail)) {
-                return ResponseEntity.badRequest().body("Email already used");
-            }
-            // Creating user's account
-            User user = new User(fbName.trim(), fbEmail.trim(), fbEmail.trim(), fbUserId);
-            user.setFacebookUserId(fbUserId);
-
-            user.setPassword(passwordEncoder.encode(user.getPassword()));
-
-            Role userRole = roleRepository.findByName(RoleName.ROLE_USER)
-                    .orElseThrow(() -> new AppException("User Role not set."));
-
-            user.setRoles(Collections.singleton(userRole));
-
-            userRepository.save(user);
-        } else {
-            Optional<User> fbUser = userRepository.findByFacebookUserId(fbUserId);
-            if (fbUser.isEmpty()) {
-                return ResponseEntity.notFound().build();
-            }
-            User user = fbUser.get();
-            if (!fbEmail.equals(user.getEmail())) {
-                user.setEmail(fbEmail);
-            }
-            if (!fbEmail.equals(user.getUsername())) {
-                user.setUsername(fbEmail);
-            }
-            userRepository.save(user);
-        }
-
-        Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(fbEmail, fbUserId));
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        String jwt = tokenProvider.generateToken(authentication);
-        return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
-
     }
 
     @PostMapping("demo/signin")
