@@ -16,3 +16,5 @@ export const EMAIL_MAX_LENGTH = 50;
 
 export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_MAX_LENGTH = 20;
+
+export const RECAPTCHA_SITE_KEY = '6LcAPlYUAAAAACzQdrgRne3Is9Y1mm5-MtiLZ-L-';

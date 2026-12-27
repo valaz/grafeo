@@ -24,6 +24,7 @@ import app.grafeo.model.RoleName;
 import app.grafeo.model.User;
 import app.grafeo.security.JwtTokenProvider;
 import app.grafeo.service.DemoService;
+import app.grafeo.service.RecaptchaService;
 
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -52,6 +53,9 @@ public class AuthController {
 
     @Autowired
     private DemoService demoService;
+
+    @Autowired
+    private RecaptchaService recaptchaService;
 
     @PostMapping("/signin")
     public ResponseEntity authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
@@ -88,7 +92,23 @@ public class AuthController {
     }
 
     @PostMapping("demo/signin")
-    public ResponseEntity demoAuthenticateUser() {
+    public ResponseEntity demoAuthenticateUser(@RequestBody(required = false) DemoLoginRequest demoLoginRequest) {
+
+        String recaptchaToken = demoLoginRequest == null ? null : demoLoginRequest.getRecaptchaToken();
+        if (StringUtils.isBlank(recaptchaToken)) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse(false, "reCAPTCHA verification failed"));
+        }
+
+        RecaptchaService.VerificationResult verificationResult = recaptchaService.verify(recaptchaToken);
+        if (verificationResult == RecaptchaService.VerificationResult.INVALID_TOKEN) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse(false, "reCAPTCHA verification failed"));
+        }
+        if (verificationResult == RecaptchaService.VerificationResult.PROVIDER_ERROR) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new ApiResponse(false, "reCAPTCHA verification is temporarily unavailable"));
+        }
 
         User demoUser = demoService.generateDemoUser();
         String jwt = tokenProvider.generateToken(demoUser.getId());
