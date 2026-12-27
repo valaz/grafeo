@@ -52,18 +52,15 @@ export default {
 
                     }
                 },
-                or: 'Or',
                 submit: 'Login',
                 register: {
                     or: 'Or',
                     now: 'register now'
                 },
-                facebook: 'Login with Facebook',
             },
             notification: {
                 incorrect: 'Your Username or Password is incorrect. Please try again!',
                 success: 'You\'re successfully logged in.',
-                use_facebook: 'Please Facebook login'
             }
         },
         signup: {
@@ -298,18 +295,15 @@ export default {
 
                     }
                 },
-                or: 'Или',
                 submit: 'Войти',
                 register: {
                     or: 'Или',
                     now: 'зарегистрируйтесь сейчас!'
                 },
-                facebook: 'Войти через Facebook',
             },
             notification: {
                 incorrect: 'Ваши логин и/или пароль неверны. Пожалуйста, попробуйте снова!',
                 success: 'Вы успешно вошли!',
-                use_facebook: 'Пожалуйста, используйте Facebook для входа'
             }
         },
         signup: {

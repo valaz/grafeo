@@ -1,14 +1,11 @@
 import React, {Component} from 'react';
-import {facebookLogin, login} from '../../util/APIUtils';
+import {login} from '../../util/APIUtils';
 import {ACCESS_TOKEN} from '../../constants';
 import {FormattedMessage, injectIntl} from "react-intl";
 import {Button, Grid, TextField, withStyles} from '@material-ui/core';
 import Notification from "../../common/Notification";
 import {Link} from "react-router-dom";
-import FacebookLogin from '@greatsumini/react-facebook-login';
-import FBLoginButton from "./FBLoginButton";
 import LoadingIndicator from "../../common/LoadingIndicator";
-import settings from "../../config";
 
 const gridSize = {
     xs: 12,
@@ -59,70 +56,11 @@ class LoginForm extends Component {
             isLoading: false
         };
         this.handleSubmit = this.handleSubmit.bind(this);
-        this.responseFacebook = this.responseFacebook.bind(this);
-        this.componentClicked = this.componentClicked.bind(this);
         this.clearNotification = this.clearNotification.bind(this);
     }
 
     componentDidMount() {
         document.title = this.props.intl.formatMessage({id: 'login.header'});
-    }
-
-    responseFacebook(response) {
-        console.log(response);
-        // if (!response.name || !response.email || !response.userID || !response.accessToken) {
-        if (!response.userID || !response.accessToken) {
-            this.setState({
-                isLoading: false,
-                notification: {
-                    open: true,
-                    message: this.props.intl.formatMessage({id: 'notification.error'})
-                }
-            });
-        } else {
-            this.setState({
-                isLoading: true,
-            });
-            const fbLoginRequest = {
-                userId: response.userID,
-                token: response.accessToken,
-            };
-            facebookLogin(fbLoginRequest)
-                .then(response => {
-                    this.setState({
-                        isLoading: false
-                    });
-
-                    console.log("Clearing Local Storage - New Facebook Login")
-                    localStorage.clear();
-                    localStorage.setItem(ACCESS_TOKEN, response.accessToken);
-                    this.props.onLogin();
-                }).catch(error => {
-                if (error.status === 401) {
-                    this.setState({
-                        isLoading: false,
-                        notification: {
-                            open: true,
-                            message: this.props.intl.formatMessage({id: 'login.notification.incorrect'})
-                        }
-                    });
-                } else {
-                    this.setState({
-                        isLoading: false,
-                        notification: {
-                            open: true,
-                            message: this.props.intl.formatMessage({id: 'notification.error'})
-                        }
-                    });
-                }
-            });
-        }
-    }
-
-    componentClicked(response) {
-        this.setState({
-            isLoading: true
-        });
     }
 
     clearNotification() {
@@ -159,14 +97,6 @@ class LoginForm extends Component {
                     notification: {
                         open: true,
                         message: this.props.intl.formatMessage({id: 'login.notification.incorrect'})
-                    }
-                });
-            } else if (error.status === 405) {
-                this.setState({
-                    isLoading: false,
-                    notification: {
-                        open: true,
-                        message: this.props.intl.formatMessage({id: 'login.notification.use_facebook'})
                     }
                 });
             } else {
@@ -212,7 +142,6 @@ class LoginForm extends Component {
         const {classes} = this.props;
         let usernamePlaceholder = this.props.intl.formatMessage({id: 'login.form.username.placeholder'});
         let passwordPlaceholder = this.props.intl.formatMessage({id: 'login.form.password.placeholder'});
-        let or = this.props.intl.formatMessage({id: 'login.form.or'});
         if (this.state.isLoading) {
             return (
                 <div className={classes.root}>
@@ -220,7 +149,6 @@ class LoginForm extends Component {
                     <LoadingIndicator/>
                 </div>)
         } else {
-            let fbAppId =  settings.FB_APP_ID;
             return (
                 <div>
                     {this.notification()}
@@ -230,23 +158,6 @@ class LoginForm extends Component {
                                   justify="center"
                                   direction='column'
                                   spacing={2}>
-                                <Grid container item spacing={8} justify="center" margin='dense'>
-                                    <Grid item {...gridSize}>
-                                        <FacebookLogin
-                                            appId={fbAppId}
-                                            isMobile={false}
-                                            autoLoad={false}
-                                            fields="name,email"
-                                            onSuccess={this.responseFacebook}
-                                            render={renderProps => (
-                                                <FBLoginButton onClick={renderProps.onClick}/>
-                                            )}
-                                        />
-                                    </Grid>
-                                </Grid>
-                                <h2 className={classes.header}>
-                                    {or}
-                                </h2>
                                 <Grid container item spacing={0} justify="center">
                                     <Grid item {...gridSize}>
                                         <TextField fullWidth autoFocus
