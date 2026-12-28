@@ -44,17 +44,15 @@ public class DemoSeriesGeneratorTest {
     }
 
     @Test
-    public void profilesUseDistinctCadences() {
+    public void profilesUseDistinctCadencesAndOccasionalDeterministicGaps() {
         Map<LocalDate, Double> bitcoin = DemoService.generateDemoSeries("Bitcoin price", START, END);
         Map<LocalDate, Double> apple = DemoService.generateDemoSeries("Apple stock price", START, END);
         Map<LocalDate, Double> temperature = DemoService.generateDemoSeries("Seattle temperature", START, END);
         Map<LocalDate, Double> weight = DemoService.generateDemoSeries("Demo body weight", START, END);
 
         long daysInclusive = ChronoUnit.DAYS.between(START, END) + 1;
-        assertEquals(daysInclusive, bitcoin.size());
-        assertEquals(daysInclusive, temperature.size());
-        assertEquals(START, bitcoin.keySet().iterator().next());
-        assertEquals(START, temperature.keySet().iterator().next());
+        assertDailySeriesWithSparseGaps(bitcoin, START, END, daysInclusive, "Bitcoin price");
+        assertDailySeriesWithSparseGaps(temperature, START, END, daysInclusive, "Seattle temperature");
 
         long expectedWeekdays = 0;
         LocalDate cursor = START;
@@ -93,10 +91,13 @@ public class DemoSeriesGeneratorTest {
         assertAllInRange(weight, 55.0, 95.0);
 
         // Financial profiles trend upward and Bitcoin is more volatile than Apple stock.
-        assertTrue(bitcoin.get(START) > 0 && bitcoin.get(END) > bitcoin.get(START) * 2.0,
-                "Bitcoin start=" + bitcoin.get(START) + " end=" + bitcoin.get(END));
-        assertTrue(lastValue(apple) > apple.get(START) * 1.2,
-                "Apple start=" + apple.get(START) + " end=" + lastValue(apple));
+        double bitcoinStart = firstValue(bitcoin);
+        double bitcoinEnd = lastValue(bitcoin);
+        assertTrue(bitcoinStart > 0 && bitcoinEnd > bitcoinStart * 2.0,
+                "Bitcoin start=" + bitcoinStart + " end=" + bitcoinEnd);
+        double appleStart = firstValue(apple);
+        assertTrue(lastValue(apple) > appleStart * 1.2,
+                "Apple start=" + appleStart + " end=" + lastValue(apple));
         assertTrue(averageAbsoluteChange(bitcoin) > averageAbsoluteChange(apple),
                 "Bitcoin should be more volatile than Apple stock: " + averageAbsoluteChange(bitcoin)
                         + " vs " + averageAbsoluteChange(apple));
@@ -117,6 +118,55 @@ public class DemoSeriesGeneratorTest {
         assertTrue(maxWeight - minWeight > 0.5 && maxWeight - minWeight < 10.0);
         assertTrue(maxWeeklyWeightChange(weight) <= 1.5,
                 "Body weight should vary gradually week to week");
+    }
+
+    private static void assertDailySeriesWithSparseGaps(Map<LocalDate, Double> series, LocalDate start,
+                                                        LocalDate end, long daysInclusive, String profileName) {
+        assertFalse(series.isEmpty(), "Series should not be empty for " + profileName);
+
+        LocalDate firstDate = series.keySet().iterator().next();
+        LocalDate lastDate = firstDate;
+        for (LocalDate date : series.keySet()) {
+            assertFalse(date.isBefore(start), "Record before demo range for " + profileName + ": " + date);
+            assertFalse(date.isAfter(end), "Record after demo range for " + profileName + ": " + date);
+            lastDate = date;
+        }
+        assertFalse(firstDate.isAfter(start.plusDays(3)),
+                "Series should begin near the range start for " + profileName + ": " + firstDate);
+        assertFalse(lastDate.isBefore(end.minusDays(3)),
+                "Series should cover the recent end of the range for " + profileName + ": " + lastDate);
+
+        assertTrue(series.size() < daysInclusive,
+                "Daily demo series should not contain every day for " + profileName);
+        assertTrue(series.size() > daysInclusive * 0.7,
+                "Daily demo series should remain mostly dense for " + profileName + ": " + series.size());
+
+        int multiDayGapEvents = 0;
+        long missingDays = 0;
+        LocalDate previous = firstDate;
+        for (LocalDate date : series.keySet()) {
+            if (date.equals(firstDate)) {
+                continue;
+            }
+            long gap = ChronoUnit.DAYS.between(previous, date);
+            if (gap != 1) {
+                assertTrue(gap == 3 || gap == 4,
+                        "Sparse gaps should span 2-3 missing days for " + profileName
+                                + ", got gap " + gap + " ending " + date);
+                multiDayGapEvents++;
+                missingDays += gap - 1;
+            }
+            previous = date;
+        }
+        assertTrue(multiDayGapEvents > 0,
+                "Expected occasional sparse 2-3 day gaps for " + profileName);
+        assertTrue(missingDays < daysInclusive / 4,
+                "Sparse gaps should be occasional for " + profileName + ", missing days: " + missingDays);
+    }
+
+    private static double firstValue(Map<LocalDate, Double> series) {
+        assertFalse(series.isEmpty());
+        return series.values().iterator().next();
     }
 
     private static double lastValue(Map<LocalDate, Double> series) {

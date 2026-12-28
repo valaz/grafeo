@@ -39,7 +39,10 @@ public class DemoService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DemoService.class);
 
-    static final LocalDate DEMO_START_DATE = LocalDate.of(2015, 1, 1);
+    static final int DEMO_HISTORY_YEARS = 1;
+    private static final int GAP_MIN_CONSECUTIVE_DAYS = 2;
+    private static final int GAP_MAX_CONSECUTIVE_DAYS = 3;
+    private static final int GAP_START_CHANCE_PERCENT = 4;
     private static final String DEMO_USER = "Demo User";
     private static final String DEMO_EMAIL_POSTFIX = "%s@grafeo.app";
 
@@ -113,7 +116,8 @@ public class DemoService {
             .build(
                     new CacheLoader<String, Map<LocalDate, Double>>() {
                         public Map<LocalDate, Double> load(@NonNull String profileName) {
-                            return generateDemoSeries(profileName, DEMO_START_DATE, LocalDate.now());
+                            LocalDate today = LocalDate.now();
+                            return generateDemoSeries(profileName, today.minusYears(DEMO_HISTORY_YEARS), today);
                         }
                     });
 
@@ -279,7 +283,9 @@ public class DemoService {
                 // Trend plus daily volatility keeps financial series bounded and non-constant.
                 value = value + (trendTarget - value) * 0.03
                         + value * profile.volatility() * random.nextGaussian();
-                values.put(date, roundAndClamp(value, profile));
+                if (!isSparseGapDay(profile, date)) {
+                    values.put(date, roundAndClamp(value, profile));
+                }
             }
             date = date.plusDays(1);
         }
@@ -293,7 +299,9 @@ public class DemoService {
             double seasonal = 12.0 + 8.0 * Math.sin(2.0 * Math.PI * (date.getDayOfYear() - 110.0) / 365.25);
             // Autocorrelated daily noise avoids implausible day-to-day temperature swings.
             weatherNoise = weatherNoise * 0.65 + random.nextGaussian() * 1.8;
-            values.put(date, roundAndClamp(seasonal + weatherNoise, profile));
+            if (!isSparseGapDay(profile, date)) {
+                values.put(date, roundAndClamp(seasonal + weatherNoise, profile));
+            }
             date = date.plusDays(1);
         }
     }
@@ -310,6 +318,52 @@ public class DemoService {
             date = date.plusWeeks(1);
             week++;
         }
+    }
+
+    private static boolean isSparseGapDay(DemoProfile profile, LocalDate date) {
+        if (profile.cadence() != DemoCadence.DAILY) {
+            return false;
+        }
+        long epochDay = date.toEpochDay();
+        for (int offset = 0; offset < GAP_MAX_CONSECUTIVE_DAYS; offset++) {
+            long candidateStart = epochDay - offset;
+            if (startsGap(profile, candidateStart)
+                    && offset < gapLength(profile, candidateStart)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean startsGap(DemoProfile profile, long epochDay) {
+        if (!isGapCandidate(profile, epochDay)) {
+            return false;
+        }
+        // Keep gap starts at least four days apart so gaps never merge beyond the maximum length.
+        for (int lookBack = 1; lookBack <= GAP_MAX_CONSECUTIVE_DAYS; lookBack++) {
+            if (isGapCandidate(profile, epochDay - lookBack)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isGapCandidate(DemoProfile profile, long epochDay) {
+        long hash = mix(profile.seed() ^ (epochDay * 0x9E3779B97F4A7C15L));
+        return Math.floorMod(hash, 100L) < GAP_START_CHANCE_PERCENT;
+    }
+
+    private static int gapLength(DemoProfile profile, long epochDay) {
+        long hash = mix(profile.seed() + epochDay * 0xC2B2AE3D27D4EB4FL);
+        int span = GAP_MAX_CONSECUTIVE_DAYS - GAP_MIN_CONSECUTIVE_DAYS + 1;
+        return GAP_MIN_CONSECUTIVE_DAYS + (int) Math.floorMod(hash, (long) span);
+    }
+
+    private static long mix(long value) {
+        long z = value + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
     }
 
     private static double roundAndClamp(double value, DemoProfile profile) {

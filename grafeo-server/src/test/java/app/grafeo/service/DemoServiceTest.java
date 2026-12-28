@@ -86,8 +86,9 @@ public class DemoServiceTest {
         }
         assertEquals(expectedUnits.keySet(), names);
 
-        LocalDate startDate = LocalDate.of(2015, 1, 1);
         LocalDate today = LocalDate.now();
+        LocalDate startDate = today.minusYears(DemoService.DEMO_HISTORY_YEARS);
+        long daysInclusive = ChronoUnit.DAYS.between(startDate, today) + 1;
 
         for (Indicator indicator : demoIndicators) {
             assertEquals(expectedUnits.get(indicator.getName()), indicator.getUnit(),
@@ -111,9 +112,13 @@ public class DemoServiceTest {
 
             List<LocalDate> sortedDates = new ArrayList<>(dates);
             Collections.sort(sortedDates);
-            assertEquals(startDate, sortedDates.get(0),
-                    "Unexpected first date for '" + indicator.getName() + "'");
-            LocalDate previous = sortedDates.get(0);
+            LocalDate firstDate = sortedDates.get(0);
+            LocalDate lastDate = sortedDates.get(sortedDates.size() - 1);
+            assertFalse(firstDate.isBefore(startDate), "Unexpected first date for '" + indicator.getName() + "'");
+
+            int multiDayGapEvents = 0;
+            long missingDays = 0;
+            LocalDate previous = firstDate;
             for (LocalDate date : sortedDates.subList(1, sortedDates.size())) {
                 long gap = ChronoUnit.DAYS.between(previous, date);
                 if ("Demo body weight".equals(indicator.getName())) {
@@ -122,9 +127,40 @@ public class DemoServiceTest {
                     assertTrue(gap == 1 || gap == 3, "Unexpected stock trading-day gap: " + gap);
                     assertTrue(date.getDayOfWeek().getValue() <= 5, "Stock price on weekend: " + date);
                 } else {
-                    assertEquals(1, gap, "Daily cadence gap expected for '" + indicator.getName() + "'");
+                    assertTrue(gap == 1 || gap == 3 || gap == 4,
+                            "Expected daily records with occasional 2-3 day gaps for '"
+                                    + indicator.getName() + "', got gap " + gap);
+                    if (gap > 1) {
+                        multiDayGapEvents++;
+                        missingDays += gap - 1;
+                    }
                 }
                 previous = date;
+            }
+
+            if ("Demo body weight".equals(indicator.getName())) {
+                assertEquals(startDate, firstDate, "Body weight should start at the rolling boundary");
+                assertFalse(lastDate.isBefore(today.minusDays(7)), "Body weight is stale: " + lastDate);
+                assertTrue(sortedDates.size() >= 52 && sortedDates.size() <= 54,
+                        "Unexpected weekly coverage: " + sortedDates.size());
+            } else if ("Apple stock price".equals(indicator.getName())) {
+                assertFalse(firstDate.isAfter(startDate.plusDays(2)),
+                        "Stock series should begin near the rolling boundary: " + firstDate);
+                assertFalse(lastDate.isBefore(today.minusDays(2)),
+                        "Stock series should cover recent weekdays: " + lastDate);
+                assertTrue(sortedDates.size() > 240 && sortedDates.size() <= daysInclusive,
+                        "Unexpected weekday coverage: " + sortedDates.size());
+            } else {
+                assertFalse(firstDate.isAfter(startDate.plusDays(3)),
+                        "Daily series should begin near the rolling boundary: " + firstDate);
+                assertFalse(lastDate.isBefore(today.minusDays(3)),
+                        "Daily series should cover the recent end of the range: " + lastDate);
+                assertTrue(sortedDates.size() > daysInclusive * 0.7 && sortedDates.size() < daysInclusive,
+                        "Unexpected daily coverage for '" + indicator.getName() + "': " + sortedDates.size());
+                assertTrue(multiDayGapEvents > 0,
+                        "Expected occasional 2-3 day gaps for '" + indicator.getName() + "'");
+                assertTrue(missingDays < daysInclusive / 4,
+                        "Sparse gaps should remain occasional for '" + indicator.getName() + "'");
             }
         }
     }
