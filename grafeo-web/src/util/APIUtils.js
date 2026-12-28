@@ -82,11 +82,12 @@ export function login(loginRequest) {
     });
 }
 
-export function demoLogin() {
+export function demoLogin(demoLoginRequest) {
     return request({
         public: true,
         url: "/api/auth/demo/signin",
         method: 'POST',
+        body: JSON.stringify(demoLoginRequest)
     });
 }
 

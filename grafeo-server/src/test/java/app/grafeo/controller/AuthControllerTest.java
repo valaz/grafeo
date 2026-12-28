@@ -6,19 +6,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
 import app.grafeo.Application;
 import app.grafeo.model.User;
+import app.grafeo.payload.DemoLoginRequest;
 import app.grafeo.payload.LoginRequest;
 import app.grafeo.payload.SignUpRequest;
+import app.grafeo.service.DemoService;
+import app.grafeo.service.RecaptchaService;
 
 import java.util.Optional;
 
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(SpringExtension.class)
@@ -33,6 +43,12 @@ public class AuthControllerTest extends AbstractControllerTest {
 
     @Autowired
     ApplicationContext context;
+
+    @MockitoBean
+    RecaptchaService recaptchaService;
+
+    @MockitoBean
+    DemoService demoService;
 
     @Test
     public void loginTest() throws Exception {
@@ -141,6 +157,90 @@ public class AuthControllerTest extends AbstractControllerTest {
                 .content(json(loginRequest))
                 .contentType(contentType))
                 .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    public void demoSigninCreatesDemoUserForValidRecaptchaToken() throws Exception {
+        User demoUser = new User("Demo User", "demo_valid@grafeo.app", "demo_valid@grafeo.app", "123456");
+        demoUser.setId(123L);
+        when(recaptchaService.verify("valid-token"))
+                .thenReturn(RecaptchaService.VerificationResult.SUCCESS);
+        when(demoService.generateDemoUser()).thenReturn(demoUser);
+
+        DemoLoginRequest request = new DemoLoginRequest();
+        request.setRecaptchaToken("valid-token");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/demo/signin")
+                .content(json(request))
+                .contentType(contentType))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"));
+
+        verify(recaptchaService).verify("valid-token");
+        verify(demoService).generateDemoUser();
+    }
+
+    @Test
+    public void demoSigninRejectsInvalidRecaptchaToken() throws Exception {
+        when(recaptchaService.verify("invalid-token"))
+                .thenReturn(RecaptchaService.VerificationResult.INVALID_TOKEN);
+
+        DemoLoginRequest request = new DemoLoginRequest();
+        request.setRecaptchaToken("invalid-token");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/demo/signin")
+                .content(json(request))
+                .contentType(contentType))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("reCAPTCHA verification failed"));
+
+        verify(demoService, never()).generateDemoUser();
+    }
+
+    @Test
+    public void demoSigninRejectsMissingRecaptchaToken() throws Exception {
+        mockMvc.perform(post(API_AUTH_PREFIX + "/demo/signin"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("reCAPTCHA verification failed"));
+
+        verifyNoInteractions(recaptchaService);
+        verify(demoService, never()).generateDemoUser();
+    }
+
+    @Test
+    public void demoSigninRejectsBlankRecaptchaToken() throws Exception {
+        DemoLoginRequest request = new DemoLoginRequest();
+        request.setRecaptchaToken("   ");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/demo/signin")
+                .content(json(request))
+                .contentType(contentType))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        verify(recaptchaService, never()).verify(any());
+        verify(demoService, never()).generateDemoUser();
+    }
+
+    @Test
+    public void demoSigninReportsRecaptchaProviderFailure() throws Exception {
+        when(recaptchaService.verify("provider-error-token"))
+                .thenReturn(RecaptchaService.VerificationResult.PROVIDER_ERROR);
+
+        DemoLoginRequest request = new DemoLoginRequest();
+        request.setRecaptchaToken("provider-error-token");
+
+        mockMvc.perform(post(API_AUTH_PREFIX + "/demo/signin")
+                .content(json(request))
+                .contentType(contentType))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("reCAPTCHA verification is temporarily unavailable"));
+
+        verify(demoService, never()).generateDemoUser();
     }
 
     @Test
