@@ -40,3 +40,11 @@ nbdist/
 
 .DS_Store
 */.DS_Store
+
+.opencode
+
+# Local Docker configuration and credentials
+/docker/.env
+/docker/.env.*
+!/docker/.env.example
+/docker/config.js
