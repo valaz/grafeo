@@ -83,6 +83,11 @@ Production build:
 yarn build
 ```
 
+For local browser testing involving reCAPTCHA, open the web app using a
+`localhost` URL (for example, `http://localhost:3000`), not `127.0.0.1` or a
+custom local hostname. reCAPTCHA validates the page hostname, so ensure
+`localhost` is allowed for the configured site key.
+
 Inspect `package.json` for the actual test commands before executing frontend tests.
 
 Never generate a package-lock.json in this Yarn-managed project unless an explicitly approved migration requires it.
@@ -161,7 +166,9 @@ Never commit unvalidated changes.
 - Work on the user's existing branch.
 - Preserve existing commits and user changes.
 - Never create another branch unless explicitly requested.
-- Never run `git push`.
+- Push commits only when the current branch is not `master` and the commits
+  contain no secrets (including passwords, API keys, tokens, or credentials).
+  Verify the branch and inspect the commit contents for secrets before pushing.
 - Never force-push.
 - Never create a pull request.
 - Never publish Docker images.
@@ -186,6 +193,15 @@ Preserve:
 - Docker configuration and deployment conventions.
 
 Local Docker builds and scans are permitted.
+
+For local Compose setup, image tags, database-only and prodlike workflows, see
+`docker/README.md`. Use PostgreSQL 18.7 and the `local` backend profile for new
+images; older published images may require the documented `local-postgres`
+fallback. The full stack defaults to `master.latest` but is local and isolated,
+not a cloud deployment. Select exact available tags when reproducibility matters.
+Validate Compose configuration and report actual health/HTTP results. Never use
+production secrets or data. Never remove database volumes without explicit user
+approval. Local Docker operations must follow the ARM64-only policy below.
 
 Never use Docker publishing or remote deployment commands.
 
