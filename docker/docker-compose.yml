@@ -16,6 +16,7 @@ services:
             - "127.0.0.1:5432:5432"
 
     server:
+        profiles: [server]
         image: valaz/grafeo-server:${GRAFEO_SERVER_VERSION:-master.latest}
         depends_on:
             postgres-18:
@@ -32,6 +33,7 @@ services:
             - "127.0.0.1:8190:8090"
 
     web:
+        profiles: [web]
         image: valaz/grafeo-web:${GRAFEO_WEB_VERSION:-master.latest}
         volumes:
             - type: bind
